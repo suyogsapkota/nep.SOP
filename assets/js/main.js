@@ -89,6 +89,7 @@ document.addEventListener('DOMContentLoaded', () => {
   document.querySelectorAll('#navbar a').forEach(navbarlink => {
 
     if (!navbarlink.hash) return;
+    if (navbarlink.matches('.dropdown > a')) return;
 
     let section = document.querySelector(navbarlink.hash);
     if (!section) return;
@@ -121,11 +122,13 @@ document.addEventListener('DOMContentLoaded', () => {
   });
 
   /**
-   * Initiate glightbox
+   * Initiate glightbox (guard against missing elements on cross-pages)
    */
-  const glightbox = GLightbox({
-    selector: '.glightbox'
-  });
+  if (typeof GLightbox !== 'undefined' && document.querySelector('.glightbox')) {
+    const glightbox = GLightbox({
+      selector: '.glightbox'
+    });
+  }
 
   /**
    * Scroll top button
@@ -137,118 +140,250 @@ document.addEventListener('DOMContentLoaded', () => {
     }
     window.addEventListener('load', togglescrollTop);
     document.addEventListener('scroll', togglescrollTop);
-    scrollTop.addEventListener('click', window.scrollTo({
-      top: 0,
-      behavior: 'smooth'
-    }));
+    scrollTop.addEventListener('click', function(e) {
+      e.preventDefault();
+      window.scrollTo({
+        top: 0,
+        behavior: 'smooth'
+      });
+    });
   }
 
   /**
    * Initiate Pure Counter
    */
-  new PureCounter();
-  
+  if (typeof PureCounter !== 'undefined') {
+    new PureCounter();
+  }
 
   /**
-   * Clients Slider
+   * Clients Slider (guard: only init if element exists)
    */
-  new Swiper('.clients-slider', {
-    speed: 400,
-    loop: true,
-    autoplay: {
-      delay: 5000,
-      disableOnInteraction: false
-    },
-    slidesPerView: 'auto',
-    pagination: {
-      el: '.swiper-pagination',
-      type: 'bullets',
-      clickable: true
-    },
-    breakpoints: {
-      320: {
-        slidesPerView: 2,
-        spaceBetween: 40
+  const clientsSlider = document.querySelector('.clients-slider');
+  if (typeof Swiper !== 'undefined' && clientsSlider) {
+    new Swiper('.clients-slider', {
+      speed: 400,
+      loop: true,
+      autoplay: {
+        delay: 5000,
+        disableOnInteraction: false
       },
-      480: {
-        slidesPerView: 3,
-        spaceBetween: 60
+      slidesPerView: 'auto',
+      pagination: {
+        el: '.swiper-pagination',
+        type: 'bullets',
+        clickable: true
       },
-      640: {
-        slidesPerView: 4,
-        spaceBetween: 80
-      },
-      992: {
-        slidesPerView: 6,
-        spaceBetween: 120
+      breakpoints: {
+        320: {
+          slidesPerView: 2,
+          spaceBetween: 40
+        },
+        480: {
+          slidesPerView: 3,
+          spaceBetween: 60
+        },
+        640: {
+          slidesPerView: 4,
+          spaceBetween: 80
+        },
+        992: {
+          slidesPerView: 6,
+          spaceBetween: 120
+        }
       }
-    }
-  });
+    });
+  }
+
+  /**
+   * Contact form — Web3Forms submission
+   */
+  const contactForm = document.getElementById('contactForm');
+  if (contactForm) {
+    const formMessage = document.getElementById('form-message');
+    const submitBtn = document.getElementById('submitBtn');
+    const submitIcon = submitBtn ? submitBtn.querySelector('i') : null;
+    let submitting = false;
+
+    const setMessage = (text, type) => {
+      if (!formMessage) return;
+      formMessage.innerHTML = '';
+      const cls = type === 'success' ? 'success' : 'error';
+      formMessage.className = 'form-message ' + cls;
+      const p = document.createElement('p');
+      p.textContent = text;
+      formMessage.appendChild(p);
+    };
+
+    const clearMessage = () => {
+      if (!formMessage) return;
+      formMessage.innerHTML = '';
+      formMessage.className = '';
+    };
+
+    const setSubmitting = (state) => {
+      submitting = state;
+      if (!submitBtn) return;
+      if (state) {
+        submitBtn.disabled = true;
+        submitBtn.innerHTML = 'Sending... <i class="bi bi-hourglass-split"></i>';
+        if (submitIcon) submitIcon.className = 'bi bi-hourglass-split';
+      } else {
+        submitBtn.disabled = false;
+        submitBtn.innerHTML = 'Send Inquiry <i class="bi bi-send"></i>';
+        if (submitIcon) submitIcon.className = 'bi bi-send';
+      }
+    };
+
+    contactForm.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      if (submitting) return;
+
+      // Use browser-native validation first.
+      if (!contactForm.checkValidity()) {
+        contactForm.reportValidity();
+        return;
+      }
+
+      clearMessage();
+      setSubmitting(true);
+
+      try {
+        const response = await fetch('https://api.web3forms.com/submit', {
+          method: 'POST',
+          body: new FormData(contactForm)
+        });
+
+        let result;
+        try {
+          result = await response.json();
+        } catch (parseError) {
+          console.error('Contact form: failed to parse Web3Forms response.', parseError);
+          setMessage('Something went wrong while submitting your inquiry. Please try again.', 'error');
+          setSubmitting(false);
+          return;
+        }
+
+        if (result.success) {
+          setMessage(
+            'Thank you! Your inquiry has been submitted successfully. We will get back to you shortly.',
+            'success'
+          );
+          contactForm.reset();
+          // Restore the default placeholder option after reset.
+          const destination = document.getElementById('destination');
+          const service = document.getElementById('service');
+          if (destination) destination.selectedIndex = 0;
+          if (service) service.selectedIndex = 0;
+        } else {
+          console.error('Contact form: Web3Forms reported an error.', result);
+          setMessage(
+            'Something went wrong while submitting your inquiry. Please try again.',
+            'error'
+          );
+        }
+      } catch (error) {
+        console.error('Contact form: network error.', error);
+        setMessage(
+          'Something went wrong while submitting your inquiry. Please try again.',
+          'error'
+        );
+      } finally {
+        setSubmitting(false);
+      }
+    });
+  }
 
   /**
    * Init swiper slider with 1 slide at once in desktop view
    */
-  new Swiper('.slides-1', {
-    speed: 600,
-    loop: true,
-    autoplay: {
-      delay: 5000,
-      disableOnInteraction: false
-    },
-    slidesPerView: 'auto',
-    pagination: {
-      el: '.swiper-pagination',
-      type: 'bullets',
-      clickable: true
-    },
-    navigation: {
-      nextEl: '.swiper-button-next',
-      prevEl: '.swiper-button-prev',
-    }
-  });
+  const slides1 = document.querySelector('.slides-1');
+  if (typeof Swiper !== 'undefined' && slides1) {
+    new Swiper('.slides-1', {
+      speed: 600,
+      loop: true,
+      autoplay: {
+        delay: 5000,
+        disableOnInteraction: false
+      },
+      slidesPerView: 'auto',
+      pagination: {
+        el: '.swiper-pagination',
+        type: 'bullets',
+        clickable: true
+      },
+      navigation: {
+        nextEl: '.swiper-button-next',
+        prevEl: '.swiper-button-prev',
+      }
+    });
+  }
 
   /**
    * Init swiper slider with 3 slides at once in desktop view
    */
-  new Swiper('.slides-3', {
-    speed: 600,
-    loop: true,
-    autoplay: {
-      delay: 5000,
-      disableOnInteraction: false
-    },
-    slidesPerView: 'auto',
-    pagination: {
-      el: '.swiper-pagination',
-      type: 'bullets',
-      clickable: true
-    },
-    navigation: {
-      nextEl: '.swiper-button-next',
-      prevEl: '.swiper-button-prev',
-    },
-    breakpoints: {
-      320: {
-        slidesPerView: 1,
-        spaceBetween: 40
+  const slides3 = document.querySelector('.slides-3');
+  if (slides3) {
+    const initReviews = () => new Swiper(slides3, {
+      speed: 600,
+      loop: true,
+      autoplay: {
+        delay: 5000,
+        disableOnInteraction: false
       },
-
-      768: {
-        slidesPerView: 2,
+      slidesPerView: 'auto',
+      pagination: {
+        el: '.swiper-pagination',
+        type: 'bullets',
+        clickable: true
       },
+      navigation: {
+        nextEl: '.swiper-button-next',
+        prevEl: '.swiper-button-prev',
+      },
+      breakpoints: {
+        320: {
+          slidesPerView: 1,
+          spaceBetween: 40
+        },
 
-      1200: {
-        slidesPerView: 3,
+        768: {
+          slidesPerView: 2,
+        },
+
+        1200: {
+          slidesPerView: 3,
+        }
+      }
+    });
+    if (typeof Swiper !== 'undefined') {
+      initReviews();
+    } else if (slides3.dataset.swiperSrc) {
+      const loadSwiper = () => {
+        const script = document.createElement('script');
+        script.src = slides3.dataset.swiperSrc;
+        script.addEventListener('load', initReviews, { once: true });
+        document.head.appendChild(script);
+      };
+      if ('IntersectionObserver' in window) {
+        const observer = new IntersectionObserver(([entry]) => {
+          if (!entry.isIntersecting) return;
+          observer.disconnect();
+          loadSwiper();
+        }, { rootMargin: '400px 0px' });
+        observer.observe(slides3);
+      } else {
+        loadSwiper();
       }
     }
-  });
+  }
 
   /**
    * Porfolio isotope and filter
    */
   let portfolionIsotope = document.querySelector('.portfolio-isotope');
 
-  if (portfolionIsotope) {
+  if (typeof Isotope !== 'undefined' && portfolionIsotope) {
 
     let portfolioFilter = portfolionIsotope.getAttribute('data-portfolio-filter') ? portfolionIsotope.getAttribute('data-portfolio-filter') : '*';
     let portfolioLayout = portfolionIsotope.getAttribute('data-portfolio-layout') ? portfolionIsotope.getAttribute('data-portfolio-layout') : 'masonry';
@@ -284,6 +419,7 @@ document.addEventListener('DOMContentLoaded', () => {
    * Animation on scroll function and init
    */
   function aos_init() {
+    if (typeof AOS === 'undefined') return;
     AOS.init({
       duration: 1000,
       easing: 'ease-in-out',

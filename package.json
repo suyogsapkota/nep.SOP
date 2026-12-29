@@ -1,0 +1,15 @@
+{
+  "scripts": {
+    "build": "node build.js",
+    "prebuild": "echo 'Building config from .env...'",
+    "predev": "node build.js",
+    "dev": "npx serve ."
+  },
+  "dependencies": {
+    "@supabase/supabase-js": "^2.112.4",
+    "sharp": "^0.35.6"
+  },
+  "devDependencies": {
+    "dotenv": "^17.4.2"
+  }
+}
